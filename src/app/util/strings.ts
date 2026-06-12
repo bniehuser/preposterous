@@ -15,3 +15,8 @@ export const limitedSplit = (str: string, sep: RegExp, n: number) => {
   out.push(str.slice(sep.lastIndex));
   return out;
 }
+
+export const currencyFormatter = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 8 }).format
+
+
+export const toCurrency = (cash: number, denom: string = '') => currencyFormatter(parseFloat(cash.toFixed(2))) + (denom ? ` ${denom}` : '');

@@ -1,15 +1,24 @@
 import classNames from 'classnames';
 import React, { FC, ReactNode, useCallback, useMemo, useState } from 'react';
-import { MaterialData, PlanetData, SystemData } from '../../../datatypes';
-import { useAppDispatch, useDBEffect } from '../../../hooks';
+import { useDrop } from 'react-dnd';
+import { batch } from 'react-redux';
+import { MaterialData, PlanetData, SystemData } from '../../../../data/models';
+import { useAppDispatch, useDB, useDBEffect } from '../../../hooks';
 import { Point, pointDistance } from '../../../util/math';
-import { dbMap, NadirDB } from '../../../db';
+import { dbMap, NadirDB } from '../../../../data/db';
 import { nba } from 'ngraph.path';
 import createGraph from 'ngraph.graph';
 import { Icon } from '../Icon';
 import { SpriteIcon } from '../icon/SpriteIcon';
 import { SearchInput } from '../search/SearchInput';
-import { addBuffer, setRoute, TileType } from '../../../../features/ui/uiSlice';
+import {
+  addBuffer,
+  Buffer as BufferInfo,
+  bufferToTop,
+  setRoute,
+  TileType,
+  updateBuffer
+} from '../../../../features/ui/uiSlice';
 
 const g = createGraph<SystemData,number>();
 
@@ -91,6 +100,21 @@ export const PlanetSearch: FC = () => {
       desc: false,
     }
   });
+  const [db] = useDB();
+
+  const [{ resourceHover }, dropResource] = useDrop(() => ({
+    accept: 'MATERIAL',
+    drop: async (item: { ticker: string }, monitor) => {
+      const m = await db?.getFromIndex('materials', 'ticker', item.ticker);
+      if(m) {
+        setSearchParams({...searchParams, selectedResources: [...searchParams.selectedResources, m]})
+      }
+    },
+    collect: (monitor) => ({
+      resourceHover: monitor.canDrop() && monitor.isOver()
+    }),
+  }), [db, searchParams]);
+
 
   console.log('gosh, we sure render a lot');
   const resourceRate = useCallback((p: Partial<PlanetData>, m: MaterialData): [number, number]|undefined => {
@@ -167,6 +191,8 @@ export const PlanetSearch: FC = () => {
   // preload startPlanet and selectedResources for testing purposes
   useDBEffect(async db => {
     const pl = await db.getFromIndex('planets','planetId','UV-351a');
+    const pllist = await db.getAll('planets');
+    console.log('should set start planet to ', pl, pllist.length);
     if(pl) setStartPlanet(pl);
     const sel: MaterialData[] = [];
     await Promise.all(['AMM','H','ALO','LST'].map(async m => {
@@ -232,12 +258,16 @@ export const PlanetSearch: FC = () => {
             </div>
             <div className={'form-component active'}>
               <label>Resources</label>
-              <div className={'input'}>
+              <div className={`input`}>
+                <div className={resourceHover ? 'dropHover' : ''} style={{display:'inline-block',minHeight:'32px',minWidth:'100px'}} ref={dropResource}>
                 {searchParams.selectedResources.map(r => (
                   <span key={r.Ticker} className={'static'}>
-                    <Icon size={32} cat={r.CategoryName} ticker={r.Ticker}/>
+                    <Icon remove={() => {
+                      setSearchParams({...searchParams, selectedResources: searchParams.selectedResources.filter(sr => sr.Ticker !== r.Ticker)})
+                    }} size={32} cat={r.CategoryName} ticker={r.Ticker}/>
                   </span>
                 ))}
+                </div>
               </div>
             </div>
           </form>
@@ -250,7 +280,7 @@ export const PlanetSearch: FC = () => {
           {searchParams.selectedResources.map(s => {
             return <th style={{width:'5%'}} key={s.Ticker} className={'symbol'}>
               <SortLink type={'resource'} on={s.MatId}>
-                <span style={{display:'inline-block'}}><Icon size={24} cat={s.CategoryName} ticker={s.Ticker}/></span>
+                <span style={{display:'inline-block'}}><Icon size={24} cat={s.CategoryName} ticker={s.Ticker} disableClick={true}/></span>
               </SortLink>
             </th>
           })}

@@ -1,5 +1,6 @@
 import { IDBPDatabase } from 'idb';
 import { useCallback, useEffect, useState } from 'react';
+import { StorageData } from '../../data/models/StorageData';
 import { connecting, initializing, loading, loadingMessage, loadingState } from '../../features/app/appSlice';
 import { InfrastructureService } from '../../services/extended/services/InfrastructureService';
 import {
@@ -7,20 +8,21 @@ import {
   MaterialService,
   PlanetService,
   Recipe_MinimalRecipe,
-  RecipesService, SystemstarsService, SitesService, ShipService, ProductionService, WorkforceService
+  RecipesService, SystemstarsService, SitesService, ShipService, ProductionService, WorkforceService, StorageService
 } from '../../services/openapi';
 import {
   BuildingData,
-  CXListingData,
+  CXListingData, FlightData,
   MaterialData,
   PlanetData,
   ProductionData,
   ShipData,
   SiteData,
   SystemData, WorkforceData
-} from '../datatypes';
-import { initDB, NadirDBSchema, NadirDBStoreName, SectorData } from '../db';
+} from '../../data/models';
+import { initDB, NadirDBSchema, NadirDBStoreName, SectorData } from '../../data/db';
 import { useAppDispatch, useAppSelector } from '../hooks';
+import { asyncForEach } from '../util/array';
 
 const DATA_TIMEOUT = {
   'sectors': 7 * 24 * 60 * 60 * 1000, // weekly
@@ -31,9 +33,11 @@ const DATA_TIMEOUT = {
   'materials': 7 * 24 * 60 * 60 * 1000, // weekly
   'cx': 60 * 60 * 1000, // hourly
   'sites': 60 * 60 * 1000, // hourly
-  'workforce': 60 * 60 * 1000, // hourly
+  'storage': 60 * 60 * 1000, // hourly
   'production': 60 * 60 * 1000, // hourly
+  'workforce': 60 * 60 * 1000, // hourly
   'ships': 60 * 60 * 1000, // hourly
+  'flights': 60 * 60 * 1000, // hourly
 }
 
 let DB: IDBPDatabase<NadirDBSchema>;
@@ -46,6 +50,9 @@ export type DBRunnable = (db: IDBPDatabase<NadirDBSchema>) => Promise<void>;
 export const useDB = (runDB: DBRunnable|undefined = undefined, updateFirst: boolean = false): [IDBPDatabase<NadirDBSchema> | undefined, NadirDBUpdater] => {
   const dispatch = useAppDispatch();
   const [db, setDb] = useState<IDBPDatabase<NadirDBSchema> | undefined>(DB);
+
+  const isLoggedIn = useAppSelector(state => !!state.auth.token)
+  const username = useAppSelector(state => state.auth.username)
 
   const updateDB = useCallback<NadirDBUpdater>(async (store, force = false) => {
     if (db) {
@@ -93,22 +100,26 @@ export const useDB = (runDB: DBRunnable|undefined = undefined, updateFirst: bool
           try {
             const planets = await PlanetService.getPlanetService1();
             const planets_infra = await InfrastructureService.getAllInfrastructure();
-            // await db.clear('planets');
-            planets.forEach((p: PlanetData) => {
-              const infra = planets_infra.find(i => i.PopulationId === p.PopulationId);
-              if(infra) {
-                p.CurrentInfrastructure = infra;
-                p.CurrentTotalPopulation = (infra.InfrastructureReport.NextPopulationPioneer || 0)
-                  + (infra.InfrastructureReport.NextPopulationSettler || 0)
-                  + (infra.InfrastructureReport.NextPopulationTechnician || 0)
-                  + (infra.InfrastructureReport.NextPopulationEngineer || 0)
-                  + (infra.InfrastructureReport.NextPopulationScientist || 0);
-                console.log(p.PlanetName, p.CurrentTotalPopulation)
-              } else {
-                // console.log('did not find infra for ',p.PlanetName, p.PopulationId, planets_infra.length)
-              }
-              p.PlanetId ? db.put('planets', p) : console.log('no planetid', p)
-            });
+            const tx = db.transaction('planets', 'readwrite');
+            if(tx.store) {
+              await tx.store.clear();
+              await asyncForEach(planets, async (p: PlanetData) => {
+                const infra = planets_infra.find(i => i.PopulationId === p.PopulationId);
+                if (infra) {
+                  p.CurrentInfrastructure = infra;
+                  p.CurrentTotalPopulation = (infra.InfrastructureReport.NextPopulationPioneer || 0)
+                    + (infra.InfrastructureReport.NextPopulationSettler || 0)
+                    + (infra.InfrastructureReport.NextPopulationTechnician || 0)
+                    + (infra.InfrastructureReport.NextPopulationEngineer || 0)
+                    + (infra.InfrastructureReport.NextPopulationScientist || 0);
+                  console.log(p.PlanetName, p.CurrentTotalPopulation)
+                } else {
+                  // console.log('did not find infra for ',p.PlanetName, p.PopulationId, planets_infra.length)
+                }
+                p.PlanetId ? await tx.store.put(p) : console.log('no planetid', p)
+              });
+              await tx.done;
+            }
             await db.put('lastUpdated', now, 'planets');
           } catch(e) {
             dispatch(loadingMessage('Error: '+e.toString()))
@@ -156,7 +167,11 @@ export const useDB = (runDB: DBRunnable|undefined = undefined, updateFirst: bool
           // get planets from api
           try {
             const materials = await MaterialService.getMaterialService();
-            materials.forEach((m: MaterialData) => m.MatId ? db.put('materials', m) : console.log('no matid', m));
+            const tx = await db.transaction('materials', 'readwrite');
+            if(tx.store) {
+              await asyncForEach(materials, async (m: MaterialData) => m.MatId ? await tx.store.put(m) : console.log('no matid', m));
+              await tx.done;
+            }
             await db.put('lastUpdated', now, 'materials');
           } catch(e) {
             dispatch(loadingMessage('Error: '+e.toString()))
@@ -225,7 +240,7 @@ export const useDB = (runDB: DBRunnable|undefined = undefined, updateFirst: bool
             }
           }
         }
-        if (stores.indexOf('ships') > -1 || store === 'all') {
+        if (stores.includes('ships') || store === 'all') {
           dispatch(loadingMessage('Loading Ship Data...'));
           const lu = await db.get('lastUpdated', 'ships') || 0;
           if ((lu < now - DATA_TIMEOUT['cx']) || force) {
@@ -240,15 +255,42 @@ export const useDB = (runDB: DBRunnable|undefined = undefined, updateFirst: bool
             }
           }
         }
+        if (stores.includes('storage') || store === 'all') {
+          dispatch(loadingMessage('Loading Storage Data...'));
+          const lu = await db.get('lastUpdated', 'storage') || 0;
+          if ((lu < now - DATA_TIMEOUT['storage']) || force) {
+            // get storage from api
+            try {
+              const storage = await StorageService.getStorageService(username);
+              storage.forEach((s: StorageData) => s.StorageId ? db.put('storage', s) : console.log('no fargin data id', s));
+              await db.put('lastUpdated', now, 'storage');
+            } catch (e) {
+              dispatch(loadingMessage('Error: ' + e.toString()))
+              throw e;
+            }
+          }
+        }
+        if (stores.includes('flights') || store === 'all') {
+          dispatch(loadingMessage('Loading Flights Data...'));
+          const lu = await db.get('lastUpdated', 'flights') || 0;
+          if ((lu < now - DATA_TIMEOUT['flights']) || force) {
+            // get flights from api
+            try {
+              const flights = await ShipService.getShipService2(username);
+              flights.Flights.forEach((s: FlightData) => s.FlightId ? db.put('flights', s) : console.log('no fargin data id', s));
+              await db.put('lastUpdated', now, 'flights');
+            } catch (e) {
+              dispatch(loadingMessage('Error: ' + e.toString()))
+              throw e;
+            }
+          }
+        }
       }
       dispatch(loadingState({loading: false, loadingMessage: undefined, loadingPercent: undefined}));
     } else {
       console.log('no db yet...');
     }
-  }, [dispatch, db]);
-
-  const isLoggedIn = useAppSelector(state => !!state.auth.token)
-  const username = useAppSelector(state => state.auth.username)
+  }, [dispatch, db, isLoggedIn, username]);
 
   useEffect(() => {
     if(!DB) {

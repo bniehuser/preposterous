@@ -1,5 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { RootState } from '../../app/store';
+import { isEqual } from 'lodash';
 
 export type Path = (0 | 1)[];
 
@@ -14,6 +15,8 @@ export enum TileType {
   PLANETSEARCH,
   MAP,
   PLI,
+  SHIP,
+  INV,
 
 }
 
@@ -163,13 +166,19 @@ export const uiSlice = createSlice({
     },
     addBuffer: (state, action: PayloadAction<Tile | TileNode | undefined>) => {
       const i = state.bufferIdx;
-      state.buffers.push({
-        i,
-        b: [135 + ((i % 10) * 15) + (Math.floor((i / 30) % 3) * 150), 135 + ((i % 10) * 15), 450, 300],
-        n: `Buffer ${state.bufferIdx}`,
-        t: action.payload || {c: TileType.PICKER}
-      });
-      state.bufferIdx++;
+      const idx = state.buffers.findIndex(b => isEqual(b.t, action.payload))
+      if(idx > -1) {
+        console.log('found idx, really?:', idx);
+        state.buffers.push(state.buffers.splice(idx, 1)[0]);
+      } else {
+        state.buffers.push({
+          i,
+          b: [135 + ((i % 10) * 15) + (Math.floor((i / 30) % 3) * 150), 135 + ((i % 10) * 15), 450, 300],
+          n: `Buffer ${state.bufferIdx}`,
+          t: action.payload || {c: TileType.PICKER}
+        });
+        state.bufferIdx++;
+      }
     },
     updateBuffer: (state, action: PayloadAction<[number, Partial<Buffer>]>) => {
       const [idx, data] = action.payload;

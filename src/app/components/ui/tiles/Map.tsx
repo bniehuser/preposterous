@@ -1,9 +1,9 @@
 import createGraph from 'ngraph.graph';
-import panzoom, { PanZoom } from 'panzoom';
+import panzoom from 'panzoom';
 import { debounce } from 'lodash';
 import React, { FC, useEffect, useRef, useState } from 'react';
-import { CurrencyId, SystemData } from '../../../datatypes';
-import { NadirDB } from '../../../db';
+import { CurrencyId, SystemData } from '../../../../data/models';
+import { NadirDB } from '../../../../data/db';
 import { useAppSelector, useDBEffect } from '../../../hooks';
 import { Point, pointDistance } from '../../../util/math';
 

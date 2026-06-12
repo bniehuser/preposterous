@@ -1,6 +1,6 @@
 import React, { FC, useEffect, useState } from 'react';
 import { Recipe_MinimalInput, Recipe_MinimalRecipe } from '../../../../services/openapi';
-import { BuildingData, CXListingData, MaterialData } from '../../../datatypes';
+import { BuildingData, CXListingData, MaterialData } from '../../../../data/models';
 import { useDB } from '../../../hooks';
 import { camelToTitle, toTitle } from '../../../util/strings';
 import { Icon } from '../Icon';

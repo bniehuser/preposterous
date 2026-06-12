@@ -42,7 +42,7 @@ export const Tile: FC<Props> = React.memo<Props>(({tileInfo, p, i}) => {
         setTile(t);
       }
     });
-  }, [i, p, tileInfo])
+  }, [dispatch, i, p, tileInfo])
 
   return tile ? <article className={'tile'} style={{opacity:isDragging ? .5 : opacity}} ref={dragPreview}>
     <section className={'frame'}>

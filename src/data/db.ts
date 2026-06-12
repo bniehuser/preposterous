@@ -3,13 +3,14 @@ import * as idb from 'idb';
 import { Recipe_MinimalRecipe } from '../services/openapi';
 import {
   BuildingData,
-  CXListingData,
+  CXListingData, FlightData,
   MaterialData,
   PlanetData,
   ProductionData, ShipData, SiteData,
   SystemData,
   WorkforceData
-} from './datatypes';
+} from './models';
+import { StorageData } from './models/StorageData';
 
 
 export interface SectorData {
@@ -107,7 +108,7 @@ export interface NadirDBSchema extends idb.DBSchema {
       registration: string;
       name: string;
       repairs: string;
-    }
+    };
   };
   sites: {
     key: string;
@@ -117,6 +118,21 @@ export interface NadirDBSchema extends idb.DBSchema {
       building: string;
       repairs: string;
       reclaims: string;
+    };
+  };
+  storage: {
+    key: string;
+    value: StorageData;
+    indexes: {
+      material: string;
+      address: string;
+    };
+  };
+  flights: {
+    key: string;
+    value: FlightData;
+    indexes: {
+      ship: string;
     }
   };
   lastUpdated: {
@@ -175,6 +191,10 @@ export const initDB = async () => {
         siteStore.createIndex('repairs', 'Buildings.RepairMaterials.MaterialTicker')
         siteStore.createIndex('reclaims', 'Buildings.ReclaimableMaterials.MaterialTicker')
 
+        const storageStore = db.createObjectStore('storage', {keyPath: 'StorageId'});
+        storageStore.createIndex('material', 'StorageItems.MaterialTicker');
+        storageStore.createIndex('address', 'AddressableId')
+
         const productionStore = db.createObjectStore('production', {keyPath: 'SiteId'});
         productionStore.createIndex('planetId', 'ProductionLines.PlanetId')
         productionStore.createIndex('input', 'ProductionLines.Orders.Inputs.MaterialId')
@@ -190,6 +210,9 @@ export const initDB = async () => {
         shipStore.createIndex('registration', 'Registration');
         shipStore.createIndex('name', 'Name');
         shipStore.createIndex('repairs', 'Repairs.MaterialTicker');
+
+        const flightStore = db.createObjectStore('flights', {keyPath: 'FlightId'});
+        flightStore.createIndex('ship', 'ShipId');
 
         db.createObjectStore('lastUpdated');
       }

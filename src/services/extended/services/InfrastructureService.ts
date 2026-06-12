@@ -1,4 +1,4 @@
-import { InfrastructureData } from '../../../app/datatypes';
+import { InfrastructureData } from '../../../data/models';
 import { request as __request } from '../../openapi/core/request';
 
 export class InfrastructureService {

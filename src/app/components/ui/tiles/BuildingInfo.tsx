@@ -1,5 +1,5 @@
 import React, { FC, useEffect, useState } from 'react';
-import { BuildingData, MaterialData } from '../../../datatypes';
+import { BuildingData, MaterialData } from '../../../../data/models';
 import { useDB } from '../../../hooks';
 import { camelToTitle, upperSnakeToTitle } from '../../../util/strings';
 import { Icon } from '../Icon';

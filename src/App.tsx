@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useDrop } from 'react-dnd';
+import { batch } from 'react-redux';
 import { BrowserRouter, Route, Switch } from 'react-router-dom';
 import { Auth, Splash, TileContainer, Update } from './app/components/container';
 import { Foot, Head, Sidebar } from './app/components/layout';
@@ -8,7 +9,15 @@ import { Buffers } from './app/components/ui/Buffers';
 import { useAppDispatch, useAppSelector, useDB } from './app/hooks';
 import './app/style/app.scss';
 import { selectToken } from './features/auth/authSlice';
-import { selectScreen, Tile as TileInfo, TileNode as TileNodeInfo, Buffer as BufferInfo, updateBuffer, addBuffer } from './features/ui/uiSlice';
+import {
+  selectScreen,
+  Tile as TileInfo,
+  TileNode as TileNodeInfo,
+  Buffer as BufferInfo,
+  updateBuffer,
+  addBuffer,
+  bufferToTop
+} from './features/ui/uiSlice';
 import { OpenAPI } from './services/openapi';
 
 function App() {
@@ -25,13 +34,16 @@ function App() {
       const d = monitor.getDifferenceFromInitialOffset();
       if(d) {
         console.log('d', d, item.b[0], item.b[1], item.b[0] + d.x, item.b[1] + d.y);
-        dispatch(updateBuffer([item.i, {
-          b: [
-            item.b[0] + d.x,
-            item.b[1] + d.y,
-            item.b[2], item.b[3],
-          ]
-        }]));
+        batch(() => {
+          dispatch(updateBuffer([item.i, {
+            b: [
+              item.b[0] + d.x,
+              item.b[1] + d.y,
+              item.b[2], item.b[3],
+            ]
+          }]));
+          dispatch(bufferToTop(item.i));
+        });
       }
     }
   }));

@@ -1,20 +1,13 @@
 import React, { FC, useState } from 'react';
-import { PlanetData, MaterialData, SystemData, SiteData, WorkforceData, ProductionData } from '../../../datatypes';
+import {
+  PlanetData,
+  MaterialData,
+  SystemData,
+} from '../../../../data/models';
+import { ExtendedSiteData, getIOFromProduction } from '../../../../data/objects';
 import { useDBEffect } from '../../../hooks';
 import { Icon } from '../Icon';
 import { SpriteIcon } from '../icon/SpriteIcon';
-
-interface ExtendedSiteData extends SiteData {
-  workforce?: WorkforceData;
-  production?: ProductionData;
-  io?: ProdIOList;
-  materials?: {[k: string]: MaterialData};
-}
-
-interface IOList {inputs: {[k: string]: number}, outputs: {[k:string]: number}}
-interface ProdIOList extends IOList {
-  lines: {[k: string]: IOList};
-}
 
 export const PlanetInfo: FC<{planet: PlanetData|string}> = ({planet: propPlanet}) => {
   const [planet, setPlanet] = useState<PlanetData|undefined>()
@@ -60,150 +53,25 @@ export const PlanetInfo: FC<{planet: PlanetData|string}> = ({planet: propPlanet}
       // how about some site data, eh?
       const site = await db.getFromIndex('sites', 'planetId', planet.PlanetId)
       if(site) {
-        const workforce = await db.get('workforce', site.SiteId)
-        const production = await db.get('production', site.SiteId)
+        const newSiteData: ExtendedSiteData = {...site, materials: {}};
+        newSiteData.workforce = await db.get('workforce', site.SiteId)
+        newSiteData.production = await db.get('production', site.SiteId)
+        newSiteData.inventory = await db.getFromIndex('storage', 'address', site.SiteId)
 
-        // ok, let's summarize production
-        // for each production line, get the recurring orders, summing and deduping
-        let io: ProdIOList|undefined = undefined;
-        if(production) {
-          // get the submission date
-          const sd = new Date(production.Timestamp);
-          // const io2 = production.ProductionLines.reduce((a, c) => {
-          //   const ro = c.Orders
-          //     .filter(o => o.Recurring
-          //       && (o.StartedEpochMs === null
-          //         || o.Outputs.filter(i => i.MaterialTicker === o.Outputs[0].MaterialTicker).length > 1));
-          //   const ttime = ro.reduce((tacc, o) => tacc + o.DurationMs, 0);
-          //   const l = ro.reduce((oacc, o) => {
-          //       const getMatUsage = m => {
-          //         const rr = m.DurationMs/ttime;
-          //         return (86400000/o.DurationMs) * rr * l.Capacity;
-          //       };
-          //       [...o.Outputs.map(getMatUsage),...o.Inputs.map(m => getMatUsage(m, true))].forEach(m => {
-          //         oacc[m.ticker] = (oacc[m.ticker] || 0) + m.amount;
-          //       });
-          //       return oacc;
-          //     }, {} as {[k:string]:number});
-          //   a.lines[c.Type] = l;
-          //   Object.keys(l).forEach(m => {
-          //     a.mats[m] = (a.mats[m] || 0) + l[m];
-          //   });
-          //   return a;
-          // }, {lines: {}, mats: {}} as {lines:{[k:string]:{[k:string]:number}},mats:{[k:string]:number}})
-          io = production.ProductionLines.reduce((acc, p) => {
-            // TODO: find out why we double down on some of these
-            const ro = p.Orders.filter(o => o.Recurring && (o.StartedEpochMs === null || o.Outputs.filter(i => i.MaterialTicker === o.Outputs[0].MaterialTicker).length > 1));
-            const ttime = ro.reduce((tacc, o) => tacc + o.DurationMs, 0);
-            const outputs = ro.reduce((oacc, o) => {
-              const rr = o.DurationMs/ttime;
-              const daily = (86400000/o.DurationMs) * rr * p.Capacity;
-              const usedTickers: string[] = [];
-              o.Outputs.forEach(out => {
-                if(out.MaterialTicker && !usedTickers.includes(out.MaterialTicker)) {
-                  usedTickers.push(out.MaterialTicker);
-                  if (!oacc[out.MaterialTicker]) {
-                    oacc[out.MaterialTicker] = 0;
-                  }
-                  oacc[out.MaterialTicker] += daily * out.MaterialAmount;
-                }
-              }) // really?
-              return oacc;
-            }, {} as {[k: string]: number})
-            const inputs = ro.reduce((oacc, o) => {
-              const rr = o.DurationMs/ttime;
-              const daily = (86400000/o.DurationMs) * rr * p.Capacity;
-              const usedTickers: string[] = [];
-              o.Inputs.forEach(inp => {
-                if(inp.MaterialTicker && !usedTickers.includes(inp.MaterialTicker)) {
-                  usedTickers.push(inp.MaterialTicker);
-                  let req = (daily * inp.MaterialAmount);
-                  if(outputs[inp.MaterialTicker]) {
-                    const prod = outputs[inp.MaterialTicker];
-                    if (prod > req) {
-                      outputs[inp.MaterialTicker] -= req;
-                      req = 0;
-                    } else {
-                      req -= prod;
-                      delete outputs[inp.MaterialTicker];
-                    }
-                  }
-                  if(req) {
-                    if (!oacc[inp.MaterialTicker]) {
-                      oacc[inp.MaterialTicker] = 0;
-                    }
-                    oacc[inp.MaterialTicker] += req;
-                  }
-                }
-              })
-              return oacc;
-            }, {} as {[k: string]: number})
-            acc.lines[p.Type] = {inputs, outputs}
-            return acc;
-          }, {lines: {}, inputs:{}, outputs:{}} as ProdIOList)
-          io.outputs = Object.keys(io.lines).reduce((acc, k) => {
-            if(io) {
-              const l = io.lines[k];
-              Object.keys(l.outputs).forEach(out => {
-                if (!acc[out]) {
-                  acc[out] = 0;
-                }
-                acc[out] += l.outputs[out];
-              });
-            }
-            return acc;
-          }, {} as {[k: string]: number})
-          io.inputs = Object.keys(io.lines).reduce((acc, k) => {
-            if(io) {
-              const l = io.lines[k];
-              Object.keys(l.inputs).forEach(inp => {
-                let req = l.inputs[inp];
-                if(io) {
-                  if (io.outputs[inp]) {
-                    const prod = io.outputs[inp];
-                    if (prod > req) {
-                      io.outputs[inp] -= req;
-                      req = 0;
-                    } else {
-                      req -= prod;
-                      delete io.outputs[inp];
-                    }
-                  }
-                  if (req) {
-                    if (!acc[inp]) {
-                      acc[inp] = 0;
-                    }
-                    acc[inp] += req;
-                  }
-                }
-              });
-            }
-            return acc;
-          }, {} as {[k: string]: number})
-        }
+        if(newSiteData.production) {
+          newSiteData.io = getIOFromProduction(newSiteData.production);
 
-        const materials: {[k: string]: MaterialData} = {};
-        if(io) {
-          console.log('well we had io...');
-          const u = new Set([...Object.keys(io.inputs), ...Object.keys(io.outputs)]);
-          console.log(u, u.keys(), u.entries(), u.values());
-          for(let t of Array.from(u)) {
+          for(let t in newSiteData.io.mats) {
             console.log('what is t?', t);
             const m = await db.getFromIndex('materials', 'ticker', t);
-            if(m) {
-              materials[t] = m;
+            if(m && newSiteData.materials) {
+              newSiteData.materials[t] = m;
             }
           }
         }
-        console.log('full site data:',{...site, workforce, production, io, materials})
-        setSiteData({...site, workforce, production, io, materials})
 
-        // add their processing time, divide each unique by sum for percentage
-        // find how many output runs are covered by this percentage per day and collect these output values
-        // also collect input values; subtract from output values where present and store remainders
-        // build input/output summary for site
-
-
+        console.log('full site data:',newSiteData)
+        setSiteData(newSiteData)
       }
     }
   }, [planet]);
@@ -215,7 +83,7 @@ export const PlanetInfo: FC<{planet: PlanetData|string}> = ({planet: propPlanet}
   return planet ? (
     <div className={'planet-info form'}>
       <div className={'planet-title'}>
-        <div style={{float: 'left', marginRight: '.2rem'}}><SpriteIcon color={planet.BuildRequirements?.some(b => b.MaterialTicker === 'AEF') ? '#d9534f' : '#eee'} img={'planet'}/></div>
+        <div style={{float: 'left', marginRight: '.2rem'}}><SpriteIcon size={40} color={planet.BuildRequirements?.some(b => b.MaterialTicker === 'AEF') ? '#d9534f' : '#eee'} img={'planet'}/></div>
         <div className={'planet-name'}>{planet.PlanetName}</div>
         <div>{[system?.Name, planet.FactionName || <em>No Faction</em>].filter(Boolean).join(' / ')}</div>
       </div>
@@ -225,12 +93,12 @@ export const PlanetInfo: FC<{planet: PlanetData|string}> = ({planet: propPlanet}
       <div className={'form-component passive'}>
         <label className={''}>Base</label>
         <div className={'input'}><div className={'static'} style={{display:'flex',flexDirection:'row',justifyContent:'right'}}>
-          {Object.keys(siteData.io?.inputs||{}).map((i, k) => (
-            <Icon key={k} size={33} cat={(siteData.materials||{})[i].CategoryName} ticker={(siteData.materials||{})[i].Ticker} inset={(siteData.io?.inputs[i]||0).toFixed(1)+'/d'}/>
+          {Object.entries(siteData.io?.mats||{}).filter(m => m[1] < 0).map(m => ({ t: m[0], a: m[1], m: (siteData.materials||{})[m[0]] })).map((m, k) => (
+            <Icon key={k} size={33} cat={m.m.CategoryName} ticker={m.m.Ticker} inset={(m.a||0).toFixed(1)+'/d'}/>
           ))}
         </div><div className={'static'} style={{display:'flex',flexDirection:'row',justifyContent:'right'}}>
-          {Object.keys(siteData.io?.outputs||{}).map((i, k) => (
-            <Icon key={k} size={33} cat={(siteData.materials||{})[i].CategoryName} ticker={(siteData.materials||{})[i].Ticker} inset={(siteData.io?.outputs[i]||0).toFixed(1)+'/d'}/>
+          {Object.entries(siteData.io?.mats||{}).filter(m => m[1] > 0).map(m => ({ t: m[0], a: m[1], m: (siteData.materials||{})[m[0]] })).map((m, k) => (
+            <Icon key={k} size={33} cat={m.m.CategoryName} ticker={m.m.Ticker} inset={(m.a||0).toFixed(1)+'/d'}/>
           ))}
         </div></div>
       </div>

@@ -1,6 +1,6 @@
 import { IDBPDatabase } from 'idb';
 import { DependencyList, useCallback, useEffect } from 'react';
-import { NadirDBSchema } from '../db';
+import { NadirDBSchema } from '../../data/db';
 import { useDB } from './useDB';
 
 export const useDBEffect = (callback: (db: IDBPDatabase<NadirDBSchema>) => Promise<void>, deps: DependencyList) => {

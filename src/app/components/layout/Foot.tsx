@@ -1,7 +1,7 @@
 import moment from 'moment';
 import React, { FC, useState } from 'react';
 import { addBuffer } from '../../../features/ui/uiSlice';
-import { NadirDBStoreName } from '../../db';
+import { NadirDBStoreName } from '../../../data/db';
 import { useAppDispatch, useDB } from '../../hooks';
 import { useTimedRender } from '../../hooks/useTimedRender';
 
@@ -31,7 +31,7 @@ export const Foot: FC = () => {
         </div>
         {Object.keys(loadStatus).map(l => (
           <div className={'foot-item create'} key={l} onClick={() => update(l as NadirDBStoreName, true)}>
-            {l}: {moment(loadStatus[l]).fromNow()}
+            {l}: {moment(loadStatus[l]).fromNow(true)}
           </div>
         ))}
       </div>

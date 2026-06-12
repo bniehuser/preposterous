@@ -1,5 +1,5 @@
 import React, { FC, useEffect, useState } from 'react';
-import { CXListingData, MaterialData } from '../../../datatypes';
+import { CXListingData, MaterialData } from '../../../../data/models';
 import { useDB } from '../../../hooks';
 import { camelToTitle } from '../../../util/strings';
 import { Icon } from '../Icon';

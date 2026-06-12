@@ -1,6 +1,6 @@
 import React, { FC, useEffect, useState } from 'react';
-import { BuildingData, MaterialData } from '../../../datatypes';
-import { db } from '../../../db';
+import { BuildingData, MaterialData } from '../../../../data/models';
+import { db } from '../../../../data/db';
 import { camelToTitle } from '../../../util/strings';
 import { BuildingInfo } from './BuildingInfo';
 import { MaterialInfo } from './MaterialInfo';

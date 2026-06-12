@@ -52,6 +52,8 @@ export const SearchInput: FC<Props<any>> = ({
     )
   }
 
+  // this is actually NOT an error, debounce is a passthrough
+  // eslint-disable-next-line
   const update = useCallback(debounce(q => doSearch(q), 300), []);
 
   const debouncedSearch = (e: React.ChangeEvent<HTMLInputElement>) => {

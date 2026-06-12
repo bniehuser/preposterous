@@ -1,7 +1,7 @@
 import moment from 'moment';
 import 'moment-duration-format';
 import React, { FC, memo, useEffect, useState } from 'react';
-import { BuildingData, BuildingRecipe, CommodityAmount, MaterialData } from '../../datatypes';
+import { BuildingData, BuildingRecipe, CommodityAmount, MaterialData } from '../../../data/models';
 import { Recipe_MinimalInput, Recipe_MinimalRecipe } from '../../../services/openapi';
 import { useDB } from '../../hooks';
 import { Icon } from './Icon';

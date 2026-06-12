@@ -101,6 +101,44 @@ html, body {
     background-color: #23282b;
     font-size: 8px;
   }
+  .remove {
+    position: absolute;
+    top: 0;
+    right: 0;
+    line-height: 0.7;
+    border-radius: 0 0 0 3px;
+    padding: 2px 3px 2px 3px;
+    margin:-1px;
+    font-weight: initial;
+    color: $color-text-highlight;
+    background-color: $color-red;
+    font-size: 8px;
+  }
+}
+
+.dropHover {
+  position: relative;
+  //padding: 8px;
+  &:before {
+    content:'drop';
+    min-width:100px;
+    min-height:40px;
+    position:absolute;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:8px;
+    text-shadow:0 0 2px fade-out($color-green,.5);
+    color:$color-green;
+    @extend .shadowPulseSuccess;
+    background-color: $color-background-component !important;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    border:2px dashed $color-green;
+    box-sizing:border-box;
+  }
 }
 
 .icon {
@@ -300,6 +338,26 @@ html, body {
 }
 
 .planet-info {
+  display: inline-flex;
+  flex-direction: column;
+
+  width: 100%;
+
+  padding: 4px 8px;
+}
+
+.ship-title {
+  padding-bottom: 4px;
+}
+.ship-name {
+  @extend .font-headers;
+  @extend .type-very-large;
+
+  padding-bottom: 4px;
+  padding-top: 4px;
+}
+
+.ship-info {
   display: inline-flex;
   flex-direction: column;
 

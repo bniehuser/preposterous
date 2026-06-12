@@ -2,13 +2,15 @@ import React from 'react';
 import { Path, Tile as TileInfo, TileType } from '../../features/ui/uiSlice';
 import { Browse } from '../components/ui/tiles/Browse';
 import { BuildingInfo } from '../components/ui/tiles/BuildingInfo';
+import { Inventory } from '../components/ui/tiles/Inventory';
 import { MaterialInfo } from '../components/ui/tiles/MaterialInfo';
 import { Picker } from '../components/ui/tiles/Picker';
 import { PlanetInfo } from '../components/ui/tiles/PlanetInfo';
 import { PlanetSearch } from '../components/ui/tiles/PlanetSearch';
 import { PriceInfo } from '../components/ui/tiles/PriceInfo';
+import { ShipInfo } from '../components/ui/tiles/ShipInfo';
 import { TestTile } from '../components/ui/tiles/TestTile';
-import { db } from '../db';
+import { db } from '../../data/db';
 import { camelToTitle } from './strings';
 import { Map } from '../components/ui/tiles/Map';
 
@@ -51,6 +53,19 @@ export const getTile = async (ti: TileInfo, p: Path, i?: number, ss?: (s: any) =
       return {t: 'Test', d: <TestTile/>};
     case TileType.PLANETSEARCH:
       return {t: 'Planet Search', d: <PlanetSearch/>};
+    case TileType.SHIP:
+      let s = await db.get('ships', ti.a as string);
+      if(!s) {
+        console.log('no ship for ', ti.a);
+        s = await db.getFromIndex('ships', 'name', ti.a as string);
+        if(!s) {
+          console.log('STILL no ship for ', ti.a);
+          return {t: '', d: null, e: 'Illegal Argument'};
+        }
+      }
+      return {t: `Ship: ${s.Name}`, d: <ShipInfo ship={s} />}
+    case TileType.INV:
+      return {t: `Not Really Inventory`, d: <Inventory />}
     case TileType.PICKER:
     default:
       return {t: '', d: <Picker s={ti.s} p={p} i={i}/>};

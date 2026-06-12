@@ -52,7 +52,7 @@ export const Buffer: FC<Props> = React.memo<Props>(({bufferInfo, z}) => {
   }), [bufferInfo])
 
   return (
-    <div ref={dragPreview} id={`bufferCont_${bufferInfo.i}`} className={'buffer'} style={{top:t, left:l, zIndex:z, opacity:isDragging?0:1}} onMouseDown={() => dispatch(bufferToTop(bufferInfo.i))}>
+    <div ref={dragPreview} id={`bufferCont_${bufferInfo.i}`} className={'buffer'} style={{top:t, left:l, zIndex:z, opacity:isDragging?0:1}} onMouseUp={() => dispatch(bufferToTop(bufferInfo.i))}>
       <div className={'buffer-header'} ref={drag}>
         <div className={'buffer-title'}>{bufferInfo.n}</div>
         <div className={'buffer-buttons'}>
